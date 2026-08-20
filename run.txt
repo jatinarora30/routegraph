@@ -1,0 +1,195 @@
+ROS 2 ROUTE SERVER — ASSIGNMENT TEST COMMANDS
+==============================================
+
+Run the HOST command on Ubuntu. Run all other commands inside the VS Code dev
+container. Use a separate terminal for each numbered terminal.
+
+0. HOST TERMINAL — allow Gazebo and RViz windows
+------------------------------------------------
+
+xhost +local:docker
+
+Then open VS Code and run "Dev Containers: Rebuild and Reopen in Container".
+
+
+1. CONTAINER TERMINAL 1 — build and automated tests
+---------------------------------------------------
+
+cd /workspaces/route-server
+source /opt/ros/humble/setup.bash
+rosdep install --from-paths src --ignore-src --rosdistro humble -r -y
+colcon build --symlink-install --packages-select route_server
+source install/setup.bash
+colcon test --packages-select route_server --event-handlers console_direct+
+colcon test-result --verbose
+
+Expected: 3 tests, 0 errors, 0 failures, 0 skipped.
+
+
+2. CONTAINER TERMINAL 1 — complete assignment launch
+----------------------------------------------------
+
+cd /workspaces/route-server
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+export TURTLEBOT3_MODEL=burger
+ros2 launch route_server section2_demo.launch.py gui:=true rviz:=true
+
+Wait until Gazebo contains the Burger robot and Nav2 reports that its managed
+nodes are active. Keep this terminal running.
+
+If GUI forwarding is unavailable, test headlessly instead:
+
+ros2 launch route_server section2_demo.launch.py gui:=false rviz:=false
+
+
+3. CONTAINER TERMINAL 2 — Gazebo, robot, TF, and Nav2 checks
+-----------------------------------------------------------
+
+cd /workspaces/route-server
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+
+ros2 topic echo /clock --once
+ros2 topic echo /odom --once
+ros2 topic echo /scan --once
+ros2 run tf2_ros tf2_echo map base_link
+
+The TF command must continuously print transforms. Stop only tf2_echo with
+Ctrl+C, then continue:
+
+ros2 lifecycle get /map_server
+ros2 lifecycle get /amcl
+ros2 lifecycle get /controller_server
+ros2 lifecycle get /planner_server
+ros2 lifecycle get /bt_navigator
+ros2 action info /navigate_through_poses
+
+Expected lifecycle result: active [3]
+Expected action result: one server (/bt_navigator).
+
+
+4. SECTION 1 — graph, snapping, search, publication, visualization
+------------------------------------------------------------------
+
+ros2 service type /compute_route
+ros2 topic info /route
+ros2 topic info /route_graph
+
+Expected service type: nav_msgs/srv/GetPlan
+
+Request a route using poses offset from graph nodes. This verifies snapping:
+
+ros2 service call /compute_route nav_msgs/srv/GetPlan \
+"{start: {header: {frame_id: map}, pose: {position: {x: -1.8, y: -0.7}, orientation: {w: 1.0}}}, goal: {header: {frame_id: map}, pose: {position: {x: 1.8, y: 1.7}, orientation: {w: 1.0}}}, tolerance: 0.0}"
+
+ros2 topic echo /route --once
+ros2 topic echo /route_node_names --once
+ros2 topic echo /route_graph --once
+
+Expected default node sequence: A,B,C,D
+
+Required RViz visual checks:
+
+- Occupancy map is visible.
+- Nodes A through F are visible and labelled.
+- Graph edges are visible.
+- Computed route is visible as a red path.
+- RViz Fixed Frame is map.
+
+
+5. SECTION 2 — feedback and end-to-end execution
+------------------------------------------------
+
+Open CONTAINER TERMINAL 3:
+
+cd /workspaces/route-server
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+ros2 topic echo /route_execution/feedback
+
+In CONTAINER TERMINAL 2:
+
+ros2 service call /route_execution/start std_srvs/srv/Trigger "{}"
+
+Expected response:
+
+success: true
+message: Route execution started
+
+During execution verify feedback contains state, waypoint_index,
+waypoint_count, current_node, current_edge, retry_count, distance_remaining,
+and nav2_recoveries.
+
+Watch the robot travel through A, B, C, and D. Expected final feedback:
+
+state: COMPLETED
+message: Route completed successfully
+
+
+6. SECTION 2 — pause and resume while moving
+---------------------------------------------
+
+If the robot is at D, compute a return route:
+
+ros2 service call /compute_route nav_msgs/srv/GetPlan \
+"{start: {header: {frame_id: map}, pose: {position: {x: 2.0, y: 1.5}, orientation: {w: 1.0}}}, goal: {header: {frame_id: map}, pose: {position: {x: -2.0, y: -0.5}, orientation: {w: 1.0}}}, tolerance: 0.0}"
+
+ros2 service call /route_execution/start std_srvs/srv/Trigger "{}"
+
+While the robot is moving, pause:
+
+ros2 service call /route_execution/set_paused std_srvs/srv/SetBool "{data: true}"
+
+Expected: success=true and feedback state PAUSED.
+
+Resume:
+
+ros2 service call /route_execution/set_paused std_srvs/srv/SetBool "{data: false}"
+
+Expected: success=true and feedback state NAVIGATING.
+
+
+7. SECTION 2 — cancel while moving
+----------------------------------
+
+ros2 service call /route_execution/cancel std_srvs/srv/Trigger "{}"
+
+Expected:
+
+success: true
+message: Route execution cancelled
+feedback state: IDLE
+
+
+8. SECTION 2 — invalid state handling
+-------------------------------------
+
+While IDLE, try to pause:
+
+ros2 service call /route_execution/set_paused std_srvs/srv/SetBool "{data: true}"
+
+Expected: success=false, "Pause requires NAVIGATING state".
+
+While IDLE, try to cancel:
+
+ros2 service call /route_execution/cancel std_srvs/srv/Trigger "{}"
+
+Expected: success=false, "No active execution to cancel".
+
+
+9. FAILURE AND RETRY POLICY
+---------------------------
+
+The demo uses max_retries=1. If Nav2 rejects or aborts the remaining route, the
+executor resends it once. If that also fails, feedback becomes FAILED.
+
+For a manual recorded test, place a large obstacle so the active waypoint is
+unreachable and monitor:
+
+ros2 topic echo /route_execution/feedback
+
+Expected after Nav2 finishes its recovery/abort behavior:
+
+retry_count: 1
+state: FAILED

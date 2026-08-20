@@ -1,0 +1,17 @@
+# Coordinates are metres in the map frame. Omitted cost defaults to Euclidean length.
+frame_id: map
+nodes:
+  A: {x: -2.0, y: -0.5, yaw: 0.0}
+  B: {x:  0.0, y: -0.5, yaw: 0.0}
+  C: {x:  2.0, y: -0.5, yaw: 1.5708}
+  D: {x:  2.0, y:  1.5, yaw: 3.1416}
+  E: {x:  0.0, y:  1.5, yaw: 3.1416}
+  F: {x: -2.0, y:  1.5, yaw: -1.5708}
+edges:
+  - {from: A, to: B, bidirectional: true}
+  - {from: B, to: C, bidirectional: true}
+  - {from: C, to: D, bidirectional: true}
+  - {from: D, to: E, bidirectional: true}
+  - {from: E, to: F, bidirectional: true}
+  - {from: F, to: A, bidirectional: true}
+  - {from: B, to: E, cost: 2.2, bidirectional: true}

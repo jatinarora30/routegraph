@@ -1,0 +1,14 @@
+{
+    "python.autoComplete.extraPaths": [
+        "/workspaces/route-server/build/route_server",
+        "/workspaces/route-server/install/route_server/lib/python3.10/site-packages",
+        "/opt/ros/humble/lib/python3.10/site-packages",
+        "/opt/ros/humble/local/lib/python3.10/dist-packages"
+    ],
+    "python.analysis.extraPaths": [
+        "/workspaces/route-server/build/route_server",
+        "/workspaces/route-server/install/route_server/lib/python3.10/site-packages",
+        "/opt/ros/humble/lib/python3.10/site-packages",
+        "/opt/ros/humble/local/lib/python3.10/dist-packages"
+    ]
+}

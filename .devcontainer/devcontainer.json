@@ -1,0 +1,38 @@
+{
+  "name": "ROS 2 Humble Route Server",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "args": {
+      "USERNAME": "ros",
+      "USER_UID": "${localEnv:UID:1000}",
+      "USER_GID": "${localEnv:GID:1000}"
+    }
+  },
+  "workspaceFolder": "/workspaces/route-server",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/route-server,type=bind,consistency=cached",
+  "remoteUser": "ros",
+  "runArgs": [
+    "--network=host",
+    "--ipc=host"
+  ],
+  "containerEnv": {
+    "DISPLAY": "${localEnv:DISPLAY}",
+    "QT_X11_NO_MITSHM": "1",
+    "LIBGL_ALWAYS_SOFTWARE": "1",
+    "TURTLEBOT3_MODEL": "burger",
+    "RMW_IMPLEMENTATION": "rmw_cyclonedds_cpp"
+  },
+  "mounts": [
+    "source=/tmp/.X11-unix,target=/tmp/.X11-unix,type=bind"
+  ],
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-iot.vscode-ros",
+        "ms-python.python",
+        "ms-vscode.cpptools"
+      ]
+    }
+  }
+}
